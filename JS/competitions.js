@@ -392,7 +392,7 @@ competitionRouter.get('/leaderboard/:id', standardLimiter, cacheResponse("compet
         const db = getDB();
 
         const [competitionResults] = await db.promise().execute(
-            'SELECT name FROM competitions WHERE id = ?',
+            'SELECT name, expired FROM competitions WHERE id = ?',
             [id]
         );
 
@@ -411,7 +411,8 @@ competitionRouter.get('/leaderboard/:id', standardLimiter, cacheResponse("compet
 
         const response = {
             leaderboard: leaderboardResults,
-            name: competitionResults[0].name
+            name: competitionResults[0].name,
+            expired: competitionResults[0].expired
         };
 
         if (userId) {
