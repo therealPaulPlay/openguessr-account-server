@@ -83,15 +83,15 @@ mapRouter.get('/index/:index', standardLimiter, cacheResponse("maps-index"), (re
     const { columnName, direction, isReturn } = returnSortColumnByQuery(req, res);
     if (isReturn) return;
 
-    // the questionmarks in the sql are then being filled in by the array's content!
-    db.query(`SELECT name, author, description, favourite, category, author_id, likes FROM maps ORDER BY ${columnName} ${direction} LIMIT ?, ?`, [startIndex, limit], (err, results) => {
+    // Get one more than the limit and later remove it to check if there are more (for hasMore)
+    db.query(`SELECT name, author, description, favourite, category, author_id, likes FROM maps ORDER BY ${columnName} ${direction} LIMIT ?, ?`, [startIndex, limit + 1], (err, results) => {
         if (err) {
             console.error('Error fetching maps:', err);
             return res.status(500).json({ error: 'Failed to fetch maps.' });
         }
 
-        const communityMaps = buildMapsResult(results);
-        res.json({ communityMaps });
+        const communityMaps = buildMapsResult(results.slice(0, limit));
+        res.json({ communityMaps, hasMore: results.length > limit });
     });
 });
 
@@ -107,14 +107,14 @@ mapRouter.get('/category/:category/:index', standardLimiter, cacheResponse("maps
     const { columnName, direction, isReturn } = returnSortColumnByQuery(req, res);
     if (isReturn) return;
 
-    db.query(`SELECT name, author, description, favourite, category, author_id, likes FROM maps WHERE category = ? ORDER BY ${columnName} ${direction} LIMIT ? OFFSET ?`, [category, limit, startIndex], (err, results) => {
+    db.query(`SELECT name, author, description, favourite, category, author_id, likes FROM maps WHERE category = ? ORDER BY ${columnName} ${direction} LIMIT ? OFFSET ?`, [category, limit + 1, startIndex], (err, results) => {
         if (err) {
             console.error('Error fetching maps by category:', err);
             return res.status(500).json({ error: 'Failed to fetch maps.' });
         }
 
-        const communityMaps = buildMapsResult(results);
-        res.json({ communityMaps });
+        const communityMaps = buildMapsResult(results.slice(0, limit));
+        res.json({ communityMaps, hasMore: results.length > limit });
     });
 });
 
@@ -134,15 +134,15 @@ mapRouter.get('/by-user/:id/:index', standardLimiter, cacheResponse("maps-by-use
     // Filter by author_id and maintain the same ordering by likes
     db.query(
         `SELECT name, author, description, favourite, category, author_id, likes FROM maps WHERE author_id = ? ORDER BY ${columnName} ${direction} LIMIT ?, ?`,
-        [authorId, startIndex, limit],
+        [authorId, startIndex, limit + 1],
         (err, results) => {
             if (err) {
                 console.error('Error fetching maps by author:', err);
                 return res.status(500).json({ error: 'Failed to fetch maps.' });
             }
 
-            const communityMaps = buildMapsResult(results);
-            res.json({ communityMaps });
+            const communityMaps = buildMapsResult(results.slice(0, limit));
+            res.json({ communityMaps, hasMore: results.length > limit });
         }
     );
 });
@@ -160,14 +160,14 @@ mapRouter.get('/search/:query/:index', standardLimiter, (req, res) => {
     const { columnName, direction, isReturn } = returnSortColumnByQuery(req, res);
     if (isReturn) return;
 
-    db.query(`SELECT name, author, description, favourite, category, author_id, likes FROM maps WHERE name LIKE ? OR author LIKE ? ORDER BY ${columnName} ${direction} LIMIT ? OFFSET ?`, [query, query, limit, startIndex], (err, results) => {
+    db.query(`SELECT name, author, description, favourite, category, author_id, likes FROM maps WHERE name LIKE ? OR author LIKE ? ORDER BY ${columnName} ${direction} LIMIT ? OFFSET ?`, [query, query, limit + 1, startIndex], (err, results) => {
         if (err) {
             console.error('Error searching maps:', err);
             return res.status(500).json({ error: 'Failed to search maps.' });
         }
 
-        const communityMaps = buildMapsResult(results);
-        res.json({ communityMaps });
+        const communityMaps = buildMapsResult(results.slice(0, limit));
+        res.json({ communityMaps, hasMore: results.length > limit });
     });
 });
 

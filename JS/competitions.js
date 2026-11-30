@@ -117,20 +117,22 @@ competitionRouter.get('/not-entered/:index', standardLimiter, authenticateTokenW
         const { index = 0 } = req.params;
         const userId = req.query.id;
         const offset = parseInt(index, 10) || 0;
+        const limit = 10;
         if (userId == null) return res.status(400).json({ status: 400, error: "User ID is required." });
 
         const db = getDB();
 
+        // Get one more than the limit and later remove it to check if there are more (for hasMore)
         const [results] = await db.promise().query(`
             SELECT c.*
             FROM competitions c
             LEFT JOIN competition_entries e ON c.id = e.competition_id AND e.user_id = ?
             WHERE c.expired = FALSE AND c.private = FALSE AND e.user_id IS NULL
             ORDER BY c.ranking DESC
-            LIMIT 10 OFFSET ${offset}
+            LIMIT ${limit + 1} OFFSET ${offset}
         `, [userId]);
 
-        res.json({ competitions: results.map(comp => ({ ...formatCompetition(comp), entered: false })) });
+        res.json({ competitions: results.slice(0, limit).map(comp => ({ ...formatCompetition(comp), entered: false })), hasMore: results.length > limit });
     } catch (error) {
         console.error('Error fetching competitions:', error);
         res.status(500).json({ status: 500, error: 'Failed to fetch competitions.' });
@@ -144,6 +146,7 @@ competitionRouter.get('/search/:index', standardLimiter, async (req, res) => {
         const userId = req.query.id ?? null;
         const searchQuery = req.query.search || '';
         const offset = parseInt(index, 10) || 0;
+        const limit = 10;
         const db = getDB();
 
         const sanitizedSearchQuery = `%${searchQuery.replace(/%/g, '\\%').replace(/_/g, '\\_')}%`;
@@ -155,10 +158,10 @@ competitionRouter.get('/search/:index', standardLimiter, async (req, res) => {
             WHERE c.expired = FALSE AND c.private = FALSE
               AND (c.name LIKE ? OR c.author LIKE ?)
             ORDER BY c.ranking DESC
-            LIMIT 10 OFFSET ${offset}
+            LIMIT ${limit + 1} OFFSET ${offset}
         `, [userId, sanitizedSearchQuery, sanitizedSearchQuery]);
 
-        res.json({ competitions: results.map(comp => formatCompetition(comp)) });
+        res.json({ competitions: results.slice(0, limit).map(comp => formatCompetition(comp)), hasMore: results.length > limit });
     } catch (error) {
         console.error('Error searching competitions:', error);
         res.status(500).json({ status: 500, error: 'Failed to search competitions.' });
@@ -171,6 +174,7 @@ competitionRouter.get('/expired/:index', standardLimiter, cacheResponse("competi
         const { index = 0 } = req.params;
         const userId = req.query.id ?? null;
         const offset = parseInt(index, 10) || 0;
+        const limit = 10;
         const db = getDB();
 
         const [results] = await db.promise().query(`
@@ -179,10 +183,10 @@ competitionRouter.get('/expired/:index', standardLimiter, cacheResponse("competi
             LEFT JOIN competition_entries e ON c.id = e.competition_id AND e.user_id = ?
             WHERE c.expired = TRUE AND c.private = FALSE
             ORDER BY c.ranking DESC
-            LIMIT 10 OFFSET ${offset}
+            LIMIT ${limit + 1} OFFSET ${offset}
         `, [userId]);
 
-        res.json({ competitions: results.map(comp => ({ ...formatCompetition(comp), expired: true })) });
+        res.json({ competitions: results.slice(0, limit).map(comp => ({ ...formatCompetition(comp), expired: true })), hasMore: results.length > limit });
     } catch (error) {
         console.error('Error fetching expired competitions:', error);
         res.status(500).json({ status: 500, error: 'Failed to fetch competitions.' });
@@ -506,6 +510,7 @@ competitionRouter.get('/:index', standardLimiter, cacheResponse("competitions-ac
         const { index = 0 } = req.params;
         const userId = req.query.id ?? null;
         const offset = parseInt(index, 10) || 0;
+        const limit = 10;
         const db = getDB();
 
         // Use query() instead of execute() for LIMIT/OFFSET
@@ -515,10 +520,10 @@ competitionRouter.get('/:index', standardLimiter, cacheResponse("competitions-ac
             LEFT JOIN competition_entries e ON c.id = e.competition_id AND e.user_id = ?
             WHERE c.expired = FALSE AND c.private = FALSE
             ORDER BY c.ranking DESC
-            LIMIT 10 OFFSET ${offset}
+            LIMIT ${limit + 1} OFFSET ${offset}
         `, [userId]);
 
-        res.json({ competitions: results.map(comp => formatCompetition(comp)) });
+        res.json({ competitions: results.slice(0, limit).map(comp => formatCompetition(comp)), hasMore: results.length > limit });
     } catch (error) {
         console.error('Error fetching competitions:', error);
         res.status(500).json({ status: 500, error: 'Failed to fetch competitions.' });
