@@ -407,8 +407,11 @@ matchmakingRouter.post('/can-rejoin', standardLimiter, authenticateTokenWithId, 
     if (!code) return res.status(400).json({ error: "Room code is required." });
 
     try {
-        // Rejoinable if the room exists, isn't in matchmaking queue, and the player is returning to it
-        res.json({ rejoinable: Boolean(playSocketServer.rooms[code]) && playSocketServer.getRoomStorage(code).players.some((p) => p.userId === Number(req.body.id)) && (!playSocketServer.getRoomStorage(code).matchmakingRoom || playSocketServer.getRoomStorage(code).gameStarted) });
+        const roomExists = Boolean(playSocketServer.rooms[code]);
+        const playerFromRoom = Boolean(playSocketServer.getRoomStorage(code)?.players.some((p) => p.userId === Number(req.body.id)));
+        const notMatchmakingPreGameStart = !(playSocketServer.getRoomStorage(code)?.matchmakingRoom && !playSocketServer.getRoomStorage(code)?.gameStarted);
+        const notOnlyPlayerPreStart = !(playSocketServer.getRoomStorage(code)?.players.length === 1 && !playSocketServer.getRoomStorage(code)?.gameStarted); // E.g. host in newly-created empty room during room creation phase
+        res.json({ rejoinable: roomExists && playerFromRoom && notMatchmakingPreGameStart && notOnlyPlayerPreStart });
 
     } catch (error) {
         console.error("Error checking if room is rejoinable:", error);
