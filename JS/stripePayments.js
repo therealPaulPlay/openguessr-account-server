@@ -107,7 +107,7 @@ stripeRouter.post('/webhook', standardLimiter, async (req, res) => {
 
     if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
         const session = event.data.object;
-        const { metadata, amount_total, id: sessionId } = session; // Include session ID as purchase ID
+        const { metadata, amount_total, payment_intent: paymentId } = session; // Include payment ID
         const { email } = session.customer_details; // Email
         const { id, productId } = metadata; // User id and product id
 
@@ -118,7 +118,7 @@ stripeRouter.post('/webhook', standardLimiter, async (req, res) => {
         }
 
         try {
-            await sendPurchaseConfirmationEmail(email, sessionId, amount_total);
+            await sendPurchaseConfirmationEmail(email, paymentId, amount_total);
         } catch (error) {
             console.error("Error occurred when sending email after purchase:", error);
         }
@@ -194,7 +194,7 @@ stripeRouter.get('/statistics/current-month', standardLimiter, cacheResponse("st
 });
 
 // Send confirmation email
-async function sendPurchaseConfirmationEmail(clientEmail, sessionId, amount) {
+async function sendPurchaseConfirmationEmail(clientEmail, paymentId, amount) {
     const mailOptions = {
         from: emailConfig.auth.user,
         to: clientEmail,
@@ -203,11 +203,11 @@ async function sendPurchaseConfirmationEmail(clientEmail, sessionId, amount) {
 
 Thank you for completing your purchase on OpenGuessr!
 
-Checkout session ID: ${sessionId}
+Payment ID: ${paymentId}
 Amount: $${(amount / 100).toFixed(2)}
 
 If you have any questions regarding the purchase, please do not hesitate to reach out through the contact form on https://paulplay.studio.
-Make sure to also provide the Purchase ID. For tax information, please refer to https://paulplay.studio/imprint.
+Make sure to also provide the Payment ID. For tax information, please refer to https://paulplay.studio/imprint.
 
 (This email was sent automatically, please do not reply directly)`
     };
